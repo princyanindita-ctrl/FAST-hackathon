@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b10">
+  <title>NOIR — Cinema Seat Booking</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="intro-page" id="introPage" aria-labelledby="introTitle">
+      <header class="site-header">
+        <a class="wordmark" href="#" aria-label="Noir Cinema home"><span class="brand-mark">N</span> NOIR<span class="wordmark-sub">CINEMA</span></a>
+        <span class="header-note"><span class="live-dot"></span> THE MOVIE NIGHT, REIMAGINED</span>
+      </header>
+
+      <div class="intro-content">
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> YOUR NIGHT. YOUR SEAT.</p>
+          <h1 id="introTitle">Make room<br>for <em>the moment.</em></h1>
+          <p class="intro-description">The lights go down. The story begins. Find your perfect seat and make tonight one to remember.</p>
+          <div class="intro-actions">
+            <button class="primary-button" id="startBooking" type="button">Find your seat <span aria-hidden="true">↗</span></button>
+            <span class="intro-caption">A better view is just a seat away.</span>
+          </div>
+          <div class="intro-details">
+            <span><strong>01</strong> Pick your seats</span>
+            <span><strong>02</strong> Settle in</span>
+            <span><strong>03</strong> Enjoy the show</span>
+          </div>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-glow"></div>
+          <div class="film-frame">
+            <div class="film-frame-inner">
+              <span class="film-kicker">TONIGHT AT NOIR</span>
+              <div class="film-sun"></div>
+              <div class="film-horizon"></div>
+              <div class="film-title">A NIGHT<br>TO REMEMBER</div>
+              <span class="film-subtitle">A story made for the big screen</span>
+            </div>
+          </div>
+          <div class="floating-ticket"><span>ADMIT ONE</span><strong>YOUR<br>BEST SEAT</strong><i>✦</i></div>
+          <span class="hero-index">35° 41' 22" N &nbsp; / &nbsp; FRONT ROW TO MAGIC</span>
+        </div>
+      </div>
+      <footer class="intro-footer"><span>AN EXPERIENCE BY NOIR CINEMA</span><span>GOOD STORIES. GREAT SEATS.</span></footer>
+    </section>
+
+    <section class="booking-page is-hidden" id="bookingPage" aria-labelledby="bookingTitle">
+      <header class="booking-header">
+        <a class="wordmark" href="#" id="backHome" aria-label="Back to Noir Cinema intro"><span class="brand-mark">N</span> NOIR<span class="wordmark-sub">CINEMA</span></a>
+        <div class="movie-meta"><span class="eyebrow">NOW SHOWING</span><strong>THE LAST ORBIT</strong><span>Tonight · 7:30 PM &nbsp; / &nbsp; Grand Hall</span></div>
+        <div class="header-actions">
+          <button class="text-button reset-button" id="resetBookings" type="button" aria-label="Reset Demo / Clear Bookings" title="Reset Demo / Clear Bookings"><span aria-hidden="true">↻</span><span class="reset-button-full">Reset Demo / Clear Bookings</span><span class="reset-button-short">Reset</span></button>
+          <button class="text-button" id="backToIntro" type="button"><span aria-hidden="true">←</span> Back</button>
+        </div>
+      </header>
+
+      <div class="booking-content">
+        <div class="booking-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> GRAND HALL · SCREEN 01</p>
+            <h2 id="bookingTitle" tabindex="-1">Choose your <em>seats.</em></h2>
+          </div>
+          <p class="booking-hint">Select up to 8 seats<br>for your screening.</p>
+        </div>
+
+        <div class="screen-area" aria-label="Screen at the front of the cinema">
+          <div class="screen-glow"></div>
+          <div class="screen-curve"></div>
+          <span>SCREEN</span>
+        </div>
+
+        <form class="best-seats" id="bestSeatsForm">
+          <div class="best-seats-copy">
+            <strong>Find Best Seats Together</strong>
+            <span>We’ll look for the best available block in one row.</span>
+          </div>
+          <label for="seatCount">Seats</label>
+          <input id="seatCount" name="seatCount" type="number" min="1" max="6" value="2" required>
+          <button class="find-seats-button" type="submit">Find Seats <span aria-hidden="true">⌖</span></button>
+        </form>
+
+        <div class="seat-map-scroll" role="region" aria-label="Scrollable cinema seat map" tabindex="0">
+          <div class="seat-map" id="seatMap" aria-label="Cinema seat selection"></div>
+        </div>
+
+        <div class="legend" aria-label="Seat legend">
+          <span class="legend-item"><i class="legend-seat available-swatch"></i> Available</span>
+          <span class="legend-item"><i class="legend-seat selected-swatch"></i> Selected</span>
+          <span class="legend-item"><i class="legend-seat booked-swatch"></i> Booked</span>
+          <span class="legend-item"><i class="legend-seat vip-swatch"></i> VIP rows <strong>H–J</strong></span>
+        </div>
+      </div>
+
+      <aside class="summary-bar" aria-label="Booking summary">
+        <div class="summary-seats">
+          <span class="summary-label">YOUR SEATS</span>
+          <strong id="selectedSeats">None selected</strong>
+        </div>
+        <div class="summary-total"><span class="summary-label">TOTAL</span><strong id="totalPrice">$0.00</strong></div>
+        <button class="primary-button confirm-button" id="confirmBooking" type="button" disabled>Confirm booking <span aria-hidden="true">↗</span></button>
+      </aside>
+      <div class="toast" id="bookingMessage" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+</body>
+</html>
