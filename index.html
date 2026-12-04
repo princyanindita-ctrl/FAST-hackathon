@@ -56,6 +56,7 @@
         <div class="movie-meta"><span class="eyebrow">NOW SHOWING</span><strong>THE LAST ORBIT</strong><span>Tonight · 7:30 PM &nbsp; / &nbsp; Grand Hall</span></div>
         <div class="header-actions">
           <button class="text-button reset-button" id="resetBookings" type="button" aria-label="Reset Demo / Clear Bookings" title="Reset Demo / Clear Bookings"><span aria-hidden="true">↻</span><span class="reset-button-full">Reset Demo / Clear Bookings</span><span class="reset-button-short">Reset</span></button>
+          <button class="text-button cancel-booking-open" id="cancelBookingOpen" type="button" aria-label="Cancel a booking"><span aria-hidden="true">×</span><span class="cancel-booking-full">Cancel booking</span><span class="cancel-booking-short">Cancel</span></button>
           <button class="text-button" id="backToIntro" type="button"><span aria-hidden="true">←</span> Back</button>
         </div>
       </header>
@@ -68,6 +69,7 @@
           </div>
           <p class="booking-hint">Select up to 8 seats<br>for your screening.</p>
         </div>
+        <p class="occupancy-line" aria-live="polite"><strong id="seatAvailability">124 of 140 seats left</strong><span>·</span><span>10 rows, 14 seats per row</span></p>
 
         <div class="screen-area" aria-label="Screen at the front of the cinema">
           <div class="screen-glow"></div>
@@ -77,13 +79,25 @@
 
         <form class="best-seats" id="bestSeatsForm">
           <div class="best-seats-copy">
-            <strong>Find Best Seats Together</strong>
-            <span>We’ll look for the best available block in one row.</span>
+            <strong>Find Your Seats</strong>
+            <span id="preferenceHint">Choose a preference and we’ll find the best available seats.</span>
           </div>
-          <label for="seatCount">Seats</label>
-          <input id="seatCount" name="seatCount" type="number" min="1" max="6" value="2" required>
+          <div class="preference-field">
+            <label for="seatPreference">Preference</label>
+            <select id="seatPreference" name="seatPreference">
+              <option value="solo">Solo</option>
+              <option value="group" selected>Group</option>
+              <option value="accessibility">Accessibility</option>
+            </select>
+          </div>
+          <div class="best-seat-count" id="seatCountField">
+            <label for="seatCount" id="seatCountLabel">Group size</label>
+            <input id="seatCount" name="seatCount" type="number" min="1" max="6" value="2" required>
+          </div>
           <button class="find-seats-button" type="submit">Find Seats <span aria-hidden="true">⌖</span></button>
         </form>
+
+        <div class="accessibility-note" id="accessibilityNote" hidden>Wheelchair spaces are beside the center aisle in rows E–G; the adjacent seat is available for a companion.</div>
 
         <div class="seat-map-scroll" role="region" aria-label="Scrollable cinema seat map" tabindex="0">
           <div class="seat-map" id="seatMap" aria-label="Cinema seat selection"></div>
@@ -93,6 +107,7 @@
           <span class="legend-item"><i class="legend-seat available-swatch"></i> Available</span>
           <span class="legend-item"><i class="legend-seat selected-swatch"></i> Selected</span>
           <span class="legend-item"><i class="legend-seat booked-swatch"></i> Booked</span>
+          <span class="legend-item"><i class="legend-seat accessible-swatch"></i> Wheelchair space</span>
           <span class="legend-item"><i class="legend-seat vip-swatch"></i> VIP rows <strong>H–J</strong></span>
         </div>
       </div>
@@ -102,10 +117,24 @@
           <span class="summary-label">YOUR SEATS</span>
           <strong id="selectedSeats">None selected</strong>
         </div>
-        <div class="summary-total"><span class="summary-label">TOTAL</span><strong id="totalPrice">$0.00</strong></div>
+        <div class="summary-total"><span class="summary-label">TOTAL</span><strong id="totalPrice">₹0</strong></div>
         <button class="primary-button confirm-button" id="confirmBooking" type="button" disabled>Confirm booking <span aria-hidden="true">↗</span></button>
       </aside>
       <div class="toast" id="bookingMessage" role="status" aria-live="polite"></div>
+
+      <dialog class="cancel-dialog" id="cancelBookingDialog" aria-labelledby="cancelBookingTitle">
+        <div class="cancel-dialog-content">
+          <p class="eyebrow">BOOKING MANAGEMENT</p>
+          <h2 id="cancelBookingTitle">Cancel a <em>booking.</em></h2>
+          <p class="cancel-dialog-copy">Choose a booking group to release its seats back to the map.</p>
+          <label for="bookingToCancel">Confirmed booking</label>
+          <select id="bookingToCancel"></select>
+          <div class="cancel-dialog-actions">
+            <button class="text-button" id="closeCancelDialog" type="button">Keep booking</button>
+            <button class="primary-button" id="confirmCancelBooking" type="button">Cancel selected booking</button>
+          </div>
+        </div>
+      </dialog>
     </section>
   </main>
 </body>
