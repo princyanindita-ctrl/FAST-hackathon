@@ -5,19 +5,34 @@ const bookingPage = document.querySelector("#bookingPage");
 const seatMap = document.querySelector("#seatMap");
 const selectedSeatsOutput = document.querySelector("#selectedSeats");
 const totalPriceOutput = document.querySelector("#totalPrice");
+const seatAvailabilityOutput = document.querySelector("#seatAvailability");
 const confirmButton = document.querySelector("#confirmBooking");
 const bookingMessage = document.querySelector("#bookingMessage");
 const bestSeatsForm = document.querySelector("#bestSeatsForm");
+const seatPreference = document.querySelector("#seatPreference");
 const seatCountInput = document.querySelector("#seatCount");
+const seatCountField = document.querySelector("#seatCountField");
+const seatCountLabel = document.querySelector("#seatCountLabel");
+const preferenceHint = document.querySelector("#preferenceHint");
+const accessibilityNote = document.querySelector("#accessibilityNote");
+const cancelBookingOpen = document.querySelector("#cancelBookingOpen");
+const cancelBookingDialog = document.querySelector("#cancelBookingDialog");
+const bookingToCancel = document.querySelector("#bookingToCancel");
+const confirmCancelBooking = document.querySelector("#confirmCancelBooking");
 
 const rows = "ABCDEFGHIJ";
 const defaultBookedSeats = ["A3", "A4", "B8", "B9", "C5", "C11", "D2", "D13", "E6", "E7", "F10", "G4", "G12", "H3", "I9", "J6"];
 const storageKey = "noirCinemaBookedSeats";
 const selectedSeats = new Set();
 const centerRows = new Set(["E", "F", "G"]);
+const accessibleSeatIds = new Set(["E7", "E8", "F7", "F8", "G7", "G8"]);
 const standardPrice = 250;
 const vipPrice = 400;
 const maxSelection = 8;
+const totalSeatCount = rows.length * 14;
+const demoSeatSet = new Set(defaultBookedSeats);
+const bookedSeats = new Set();
+let bookingState;
 let messageTimer;
 let highlightTimer;
 
@@ -51,41 +66,57 @@ function isValidSeatId(seatId) {
   return typeof seatId === "string" && /^[A-J](?:[1-9]|1[0-4])$/.test(seatId);
 }
 
-function parseBookedSeats(serializedSeats) {
-  const parsedSeats = JSON.parse(serializedSeats);
-  if (!Array.isArray(parsedSeats) || !parsedSeats.every(isValidSeatId)) {
+function validateSeatList(seats) {
+  if (!Array.isArray(seats) || !seats.every(isValidSeatId)) {
+    throw new Error("Stored booking data has an invalid seat list.");
+  }
+  return [...new Set(seats)];
+}
+
+function parseBookingState(serializedState) {
+  const parsedState = JSON.parse(serializedState);
+
+  if (Array.isArray(parsedState)) {
+    const legacySeats = new Set(validateSeatList(parsedState));
+    const baseBookedSeats = new Set([...legacySeats].filter(seatId => demoSeatSet.has(seatId)));
+    const additionalSeats = [...legacySeats].filter(seatId => !demoSeatSet.has(seatId));
+    return {
+      baseBookedSeats,
+      bookings: additionalSeats.length
+        ? [{ id: `legacy-${Date.now().toString(36)}`, seatIds: additionalSeats, createdAt: Date.now() }]
+        : []
+    };
+  }
+
+  if (!parsedState || !Array.isArray(parsedState.baseBookedSeats) || !Array.isArray(parsedState.bookings)) {
     throw new Error("Stored booking data has an invalid format.");
   }
-  return new Set(parsedSeats);
+
+  const baseBookedSeats = new Set(validateSeatList(parsedState.baseBookedSeats));
+  const bookings = parsedState.bookings.map(booking => {
+    if (!booking || typeof booking.id !== "string" || !booking.id || !Number.isFinite(booking.createdAt)) {
+      throw new Error("Stored booking group has invalid details.");
+    }
+    return {
+      id: booking.id,
+      seatIds: validateSeatList(booking.seatIds),
+      createdAt: booking.createdAt
+    };
+  });
+
+  return { baseBookedSeats, bookings };
 }
 
-function loadBookedSeats() {
-  try {
-    const storedSeats = localStorage.getItem(storageKey);
-    if (storedSeats !== null) return parseBookedSeats(storedSeats);
-
-    const demoSeats = new Set(defaultBookedSeats);
-    persistBookedSeats(demoSeats);
-    return demoSeats;
-  } catch (error) {
-    reportStorageError("load", error);
-    return new Set(defaultBookedSeats);
-  }
+function serializeBookingState(state) {
+  return JSON.stringify({
+    baseBookedSeats: [...state.baseBookedSeats],
+    bookings: state.bookings
+  });
 }
 
-function readStoredBookedSeats() {
+function persistBookingState(state) {
   try {
-    const storedSeats = localStorage.getItem(storageKey);
-    return storedSeats === null ? new Set(defaultBookedSeats) : parseBookedSeats(storedSeats);
-  } catch (error) {
-    reportStorageError("read", error);
-    return null;
-  }
-}
-
-function persistBookedSeats(seats) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify([...seats]));
+    localStorage.setItem(storageKey, serializeBookingState(state));
     return true;
   } catch (error) {
     reportStorageError("save", error);
@@ -93,7 +124,37 @@ function persistBookedSeats(seats) {
   }
 }
 
-const bookedSeats = loadBookedSeats();
+function loadBookingState() {
+  try {
+    const storedState = localStorage.getItem(storageKey);
+    if (storedState !== null) return parseBookingState(storedState);
+
+    const demoState = { baseBookedSeats: new Set(defaultBookedSeats), bookings: [] };
+    persistBookingState(demoState);
+    return demoState;
+  } catch (error) {
+    reportStorageError("load", error);
+    return { baseBookedSeats: new Set(defaultBookedSeats), bookings: [] };
+  }
+}
+
+function readStoredBookingState() {
+  try {
+    const storedState = localStorage.getItem(storageKey);
+    return storedState === null
+      ? { baseBookedSeats: new Set(defaultBookedSeats), bookings: [] }
+      : parseBookingState(storedState);
+  } catch (error) {
+    reportStorageError("read", error);
+    return null;
+  }
+}
+
+function getBookedSeats(state) {
+  const seats = new Set(state.baseBookedSeats);
+  state.bookings.forEach(booking => booking.seatIds.forEach(seatId => seats.add(seatId)));
+  return seats;
+}
 
 function formatPrice(amount) {
   return `₹${amount.toLocaleString("en-IN")}`;
@@ -103,25 +164,41 @@ function priceForSeat(seatId) {
   return seatId[0] >= "H" ? vipPrice : standardPrice;
 }
 
+function isAccessibilityMode() {
+  return seatPreference.value === "accessibility";
+}
+
+function isAccessibleSeat(seatId) {
+  return accessibleSeatIds.has(seatId);
+}
+
+function isReservedAccessibleSeat(seatId) {
+  return isAccessibleSeat(seatId) && !isAccessibilityMode();
+}
+
 function updateSeatButton(seatId, seatElement) {
   const seat = seatElement || seatMap.querySelector(`[data-seat-id="${seatId}"]`);
   if (!seat) return;
 
   const isBooked = bookedSeats.has(seatId);
-  const isSelected = selectedSeats.has(seatId) && !isBooked;
+  const isReserved = isReservedAccessibleSeat(seatId);
+  const isSelected = selectedSeats.has(seatId) && !isBooked && !isReserved;
   const isVip = seatId[0] >= "H";
+  const isAccessible = isAccessibleSeat(seatId);
   const seatNumber = Number(seatId.slice(1));
-  const status = isBooked ? "Booked" : isSelected ? "Selected" : "Available";
+  const status = isBooked ? "Booked" : isReserved ? "Reserved for accessibility" : isSelected ? "Selected" : "Available";
+  const seatType = isAccessible ? "Wheelchair space, " : "";
 
-  seat.disabled = isBooked;
+  seat.disabled = isBooked || isReserved;
   seat.classList.toggle("booked", isBooked);
-  seat.classList.toggle("available", !isBooked && !isSelected);
+  seat.classList.toggle("reserved-accessible", isReserved);
+  seat.classList.toggle("available", !isBooked && !isReserved && !isSelected);
   seat.classList.toggle("selected", isSelected);
-  if (isBooked) seat.classList.remove("recommended");
+  if (isBooked || isReserved) seat.classList.remove("recommended");
   seat.setAttribute("aria-pressed", String(isSelected));
   seat.setAttribute(
     "aria-label",
-    `Row ${seatId[0]}, Seat ${seatNumber}${isVip ? ", VIP" : ""}, ${status}, ${formatPrice(priceForSeat(seatId))}`
+    `Row ${seatId[0]}, Seat ${seatNumber}${isVip ? ", VIP" : ""}, ${seatType}${status}, ${formatPrice(priceForSeat(seatId))}`
   );
 }
 
@@ -132,10 +209,62 @@ function updateSummary() {
   selectedSeatsOutput.textContent = seats.length ? seats.join(", ") : "None selected";
   totalPriceOutput.textContent = formatPrice(total);
   confirmButton.disabled = seats.length === 0;
+  seatAvailabilityOutput.textContent = `${totalSeatCount - bookedSeats.size} of ${totalSeatCount} seats left`;
+  updateCancelControls();
+}
+
+function updateCancelControls() {
+  const bookings = bookingState ? [...bookingState.bookings].sort((a, b) => b.createdAt - a.createdAt) : [];
+  bookingToCancel.replaceChildren();
+
+  if (!bookings.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No confirmed bookings";
+    bookingToCancel.append(option);
+  } else {
+    for (const booking of bookings) {
+      const option = document.createElement("option");
+      const bookedAt = new Date(booking.createdAt).toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short"
+      });
+      option.value = booking.id;
+      option.textContent = `${booking.seatIds.join(", ")} · ${bookedAt}`;
+      bookingToCancel.append(option);
+    }
+  }
+
+  const noBookings = bookings.length === 0;
+  cancelBookingOpen.disabled = noBookings;
+  bookingToCancel.disabled = noBookings;
+  confirmCancelBooking.disabled = noBookings;
+}
+
+function updateAllSeatButtons() {
+  for (const row of rows) {
+    for (let number = 1; number <= 14; number += 1) {
+      updateSeatButton(`${row}${number}`);
+    }
+  }
+}
+
+function replaceBookingState(nextState) {
+  const nextBookedSeats = getBookedSeats(nextState);
+  const deselectedSeats = [...selectedSeats].filter(seatId => nextBookedSeats.has(seatId));
+  deselectedSeats.forEach(seatId => selectedSeats.delete(seatId));
+
+  bookingState = nextState;
+  bookedSeats.clear();
+  nextBookedSeats.forEach(seatId => bookedSeats.add(seatId));
+
+  updateAllSeatButtons();
+  updateSummary();
+  return deselectedSeats;
 }
 
 function toggleSeat(seatId) {
-  if (bookedSeats.has(seatId)) return;
+  if (bookedSeats.has(seatId) || isReservedAccessibleSeat(seatId)) return;
 
   if (selectedSeats.has(seatId)) {
     selectedSeats.delete(seatId);
@@ -157,7 +286,7 @@ function createSeat(row, number) {
   const isVip = row >= "H";
 
   button.type = "button";
-  button.className = `seat${isVip ? " vip" : ""}`;
+  button.className = `seat${isVip ? " vip" : ""}${isAccessibleSeat(seatId) ? " accessible" : ""}`;
   button.dataset.seatId = seatId;
   button.setAttribute("aria-pressed", "false");
   updateSeatButton(seatId, button);
@@ -198,7 +327,8 @@ function findBestSeatBlock(count) {
   for (const row of rows) {
     for (let start = 1; start <= 15 - count; start += 1) {
       const seatNumbers = Array.from({ length: count }, (_, index) => start + index);
-      if (seatNumbers.some(number => bookedSeats.has(`${row}${number}`))) continue;
+      const seatIds = seatNumbers.map(number => `${row}${number}`);
+      if (seatIds.some(seatId => bookedSeats.has(seatId) || isAccessibleSeat(seatId))) continue;
 
       const crossesAisle = seatNumbers.includes(7) && seatNumbers.includes(8);
       const rowPriority = centerRows.has(row) ? 0 : 1;
@@ -206,7 +336,7 @@ function findBestSeatBlock(count) {
       const seatCenter = seatNumbers.reduce((sum, number) => sum + number + (number >= 8 ? 1 : 0), 0) / count;
 
       candidates.push({
-        seats: seatNumbers.map(number => `${row}${number}`),
+        seats: seatIds,
         crossesAisle,
         rowPriority,
         rowDistance,
@@ -227,20 +357,83 @@ function findBestSeatBlock(count) {
   return eligibleCandidates[0] || null;
 }
 
+function findAccessibleSeatBlock(count) {
+  const candidates = [];
+
+  for (const row of centerRows) {
+    for (const wheelchairSeatNumber of [7, 8]) {
+      const wheelchairSeatId = `${row}${wheelchairSeatNumber}`;
+      if (bookedSeats.has(wheelchairSeatId)) continue;
+
+      const sideStart = wheelchairSeatNumber === 7 ? 1 : 8;
+      const sideEnd = wheelchairSeatNumber === 7 ? 7 : 14;
+      for (let start = sideStart; start <= sideEnd - count + 1; start += 1) {
+        const seatNumbers = Array.from({ length: count }, (_, index) => start + index);
+        if (!seatNumbers.includes(wheelchairSeatNumber)) continue;
+
+        const seatIds = seatNumbers.map(number => `${row}${number}`);
+        if (seatIds.some(seatId => bookedSeats.has(seatId))) continue;
+
+        const seatCenter = seatNumbers.reduce((sum, number) => sum + number + (number >= 8 ? 1 : 0), 0) / count;
+        candidates.push({
+          seats: seatIds,
+          rowDistance: Math.abs(row.charCodeAt(0) - "F".charCodeAt(0)),
+          centerDistance: Math.abs(seatCenter - 8)
+        });
+      }
+    }
+  }
+
+  candidates.sort((first, second) =>
+    first.rowDistance - second.rowDistance
+    || first.centerDistance - second.centerDistance
+  );
+
+  return candidates[0] || null;
+}
+
+function updatePreferenceControls() {
+  const preference = seatPreference.value;
+  const soloMode = preference === "solo";
+  const accessMode = preference === "accessibility";
+
+  seatCountField.classList.toggle("is-hidden", soloMode);
+  seatCountInput.disabled = soloMode;
+  seatCountLabel.textContent = accessMode ? "Party size" : "Group size";
+  accessibilityNote.hidden = !accessMode;
+  preferenceHint.textContent = accessMode
+    ? "Choose an aisle-side wheelchair space with your group."
+    : soloMode
+      ? "We’ll find one available seat near the center."
+      : "We’ll find a contiguous block in one row.";
+
+  for (const seatId of selectedSeats) {
+    if (isReservedAccessibleSeat(seatId)) selectedSeats.delete(seatId);
+  }
+  updateAllSeatButtons();
+  updateSummary();
+}
+
 function findAndSelectBestSeats(event) {
   event.preventDefault();
 
   if (!bestSeatsForm.reportValidity()) return;
 
-  const count = Number(seatCountInput.value);
+  const preference = seatPreference.value;
+  const count = preference === "solo" ? 1 : Number(seatCountInput.value);
   if (!Number.isInteger(count) || count < 1 || count > 6) {
     showMessage("Choose between 1 and 6 seats to find a group.");
     return;
   }
 
-  const bestBlock = findBestSeatBlock(count);
+  const bestBlock = preference === "accessibility"
+    ? findAccessibleSeatBlock(count)
+    : findBestSeatBlock(count);
+
   if (!bestBlock) {
-    showMessage(`We couldn’t find ${count} seats together in one row. Try a smaller group or split your party into separate bookings.`);
+    showMessage(preference === "accessibility"
+      ? `We couldn’t find an aisle-side accessible space with ${count} seats together. Try a smaller party or choose Group seating.`
+      : `We couldn’t find ${count} seats together in one row. Try a smaller group or split your party into separate bookings.`);
     return;
   }
 
@@ -258,57 +451,46 @@ function findAndSelectBestSeats(event) {
   window.clearTimeout(highlightTimer);
   seatMap.querySelectorAll(".seat.recommended").forEach(seat => seat.classList.remove("recommended"));
   const selectedButtons = bestBlock.seats.map(seatId => seatMap.querySelector(`[data-seat-id="${seatId}"]`));
-  const row = selectedButtons[0].closest(".seat-row");
-  row.scrollIntoView({ behavior: "smooth", block: "center" });
+  selectedButtons[0].closest(".seat-row").scrollIntoView({ behavior: "smooth", block: "center" });
   selectedButtons.forEach(seat => seat.classList.add("recommended"));
   highlightTimer = window.setTimeout(() => {
     selectedButtons.forEach(seat => seat.classList.remove("recommended"));
   }, 3600);
 
-  showMessage(`Found ${count} seats together in Row ${bestBlock.seats[0][0]}.`);
+  showMessage(`Found ${count} ${preference === "solo" ? "seat" : "seats"} together in Row ${bestBlock.seats[0][0]}.`);
 }
 
-function replaceBookedSeats(nextBookedSeats) {
-  const newlyUnavailableSelections = [...selectedSeats].filter(seatId => nextBookedSeats.has(seatId));
-  newlyUnavailableSelections.forEach(seatId => selectedSeats.delete(seatId));
-
-  bookedSeats.clear();
-  nextBookedSeats.forEach(seatId => bookedSeats.add(seatId));
-
-  for (const row of rows) {
-    for (let number = 1; number <= 14; number += 1) {
-      updateSeatButton(`${row}${number}`);
-    }
-  }
-
-  updateSummary();
-  return newlyUnavailableSelections;
+function createBookingId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function handleStorageChange(event) {
   if (event.key !== storageKey && event.key !== null) return;
 
-  let latestBookedSeats;
+  let latestState;
   try {
-    latestBookedSeats = event.newValue === null
-      ? new Set(defaultBookedSeats)
-      : parseBookedSeats(event.newValue);
+    latestState = event.newValue === null
+      ? { baseBookedSeats: new Set(defaultBookedSeats), bookings: [] }
+      : parseBookingState(event.newValue);
   } catch (error) {
     reportStorageError("sync", error);
     return;
   }
 
-  const previouslyBookedSeats = new Set(bookedSeats);
-  const deselectedSeats = replaceBookedSeats(latestBookedSeats);
+  const previousBookedSeats = new Set(bookedSeats);
+  const previousBookingIds = new Set(bookingState.bookings.map(booking => booking.id));
+  const deselectedSeats = replaceBookingState(latestState);
 
   if (deselectedSeats.length) {
     showMessage(`${deselectedSeats.join(", ")} ${deselectedSeats.length === 1 ? "was" : "were"} booked in another tab and removed from your selection.`);
     return;
   }
 
-  const newBookings = [...latestBookedSeats].filter(seatId => !previouslyBookedSeats.has(seatId));
-  if (newBookings.length) {
-    showMessage(`${newBookings.join(", ")} ${newBookings.length === 1 ? "is" : "are"} now booked in another tab.`);
+  const newlyBookedSeats = [...bookedSeats].filter(seatId => !previousBookedSeats.has(seatId));
+  if (newlyBookedSeats.length) {
+    showMessage(`${newlyBookedSeats.join(", ")} ${newlyBookedSeats.length === 1 ? "is" : "are"} now booked in another tab.`);
+  } else if (bookingState.bookings.some(booking => !previousBookingIds.has(booking.id)) || previousBookingIds.size > bookingState.bookings.length) {
+    showMessage("Booking changes from another tab have been synced.");
   } else {
     showMessage("Bookings were reset in another tab. The seat map is up to date.");
   }
@@ -342,34 +524,69 @@ function handleSeatMapKeydown(event) {
   }
 }
 
+function openCancelDialog() {
+  updateCancelControls();
+  if (bookingState.bookings.length === 0) return;
+  cancelBookingDialog.showModal();
+}
+
+function cancelSelectedBooking() {
+  const latestState = readStoredBookingState();
+  if (!latestState) return;
+
+  const booking = latestState.bookings.find(item => item.id === bookingToCancel.value);
+  if (!booking) {
+    replaceBookingState(latestState);
+    showMessage("That booking was already changed in another tab. Choose an updated booking group.");
+    return;
+  }
+
+  const nextState = {
+    baseBookedSeats: new Set(latestState.baseBookedSeats),
+    bookings: latestState.bookings.filter(item => item.id !== booking.id)
+  };
+  if (!persistBookingState(nextState)) return;
+
+  replaceBookingState(nextState);
+  cancelBookingDialog.close();
+  showMessage(`Booking cancelled. Seats ${booking.seatIds.join(", ")} are available again.`);
+}
+
 function confirmBooking() {
   if (selectedSeats.size === 0) return;
 
-  const latestBookedSeats = readStoredBookedSeats();
-  if (!latestBookedSeats) return;
+  const latestState = readStoredBookingState();
+  if (!latestState) return;
 
+  const latestBookedSeats = getBookedSeats(latestState);
   const conflictingSeats = [...selectedSeats].filter(seatId => latestBookedSeats.has(seatId));
-  const combinedBookedSeats = new Set([...bookedSeats, ...latestBookedSeats]);
   if (conflictingSeats.length) {
-    replaceBookedSeats(combinedBookedSeats);
+    replaceBookingState(latestState);
     showMessage(`${conflictingSeats.join(", ")} ${conflictingSeats.length === 1 ? "was" : "were"} just booked in another tab. Please review your seats.`);
     return;
   }
 
   const confirmedSeats = [...selectedSeats].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  confirmedSeats.forEach(seatId => combinedBookedSeats.add(seatId));
-  if (!persistBookedSeats(combinedBookedSeats)) return;
+  const nextState = {
+    baseBookedSeats: new Set(latestState.baseBookedSeats),
+    bookings: [...latestState.bookings, {
+      id: createBookingId(),
+      seatIds: confirmedSeats,
+      createdAt: Date.now()
+    }]
+  };
+  if (!persistBookingState(nextState)) return;
 
-  replaceBookedSeats(combinedBookedSeats);
+  replaceBookingState(nextState);
   showMessage(`Booking confirmed for ${confirmedSeats.join(", ")}. Enjoy the show!`);
 }
 
 function resetBookings() {
-  const demoSeats = new Set(defaultBookedSeats);
-  if (!persistBookedSeats(demoSeats)) return;
+  const demoState = { baseBookedSeats: new Set(defaultBookedSeats), bookings: [] };
+  if (!persistBookingState(demoState)) return;
 
   selectedSeats.clear();
-  replaceBookedSeats(demoSeats);
+  replaceBookingState(demoState);
   showMessage("Demo reset. Your confirmed bookings have been cleared.");
 }
 
@@ -377,8 +594,12 @@ document.querySelector("#startBooking").addEventListener("click", showBooking);
 document.querySelector("#backToIntro").addEventListener("click", showIntro);
 document.querySelector("#backHome").addEventListener("click", showIntro);
 document.querySelector("#resetBookings").addEventListener("click", resetBookings);
+cancelBookingOpen.addEventListener("click", openCancelDialog);
+document.querySelector("#closeCancelDialog").addEventListener("click", () => cancelBookingDialog.close());
+confirmCancelBooking.addEventListener("click", cancelSelectedBooking);
 confirmButton.addEventListener("click", confirmBooking);
 bestSeatsForm.addEventListener("submit", findAndSelectBestSeats);
+seatPreference.addEventListener("change", updatePreferenceControls);
 seatMap.addEventListener("click", event => {
   const seat = event.target.closest(".seat");
   if (seat && !seat.disabled) toggleSeat(seat.dataset.seatId);
@@ -386,5 +607,7 @@ seatMap.addEventListener("click", event => {
 seatMap.addEventListener("keydown", handleSeatMapKeydown);
 window.addEventListener("storage", handleStorageChange);
 
+bookingState = loadBookingState();
+getBookedSeats(bookingState).forEach(seatId => bookedSeats.add(seatId));
 renderSeatMap();
-updateSummary();
+updatePreferenceControls();
